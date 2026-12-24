@@ -1,6 +1,12 @@
 ![Logo](logo.png)
 # Unofficial HPO MCP Server
 
+## Running this fork
+
+Use Node.js 26 or later. Run `npm ci`, then `npm test` to build and run the offline MCP suite. Start the server with `npm start` over stdio.
+
+The server uses zero-based offsets. Search translates offsets to JAX page numbers. Hierarchy and term listings are sliced locally. The path tool follows one chain of direct parents. Multiple paths may exist.
+
 An MCP (Model Context Protocol) server that provides access to the Human Phenotype Ontology (HPO) API. The HPO contains over 18,000 terms describing human phenotypic abnormalities and is widely used in genetic research and clinical diagnostics.
 
 **Developed by [Augmented Nature](https://augmentednature.ai)**
@@ -29,7 +35,7 @@ This MCP server provides 12 comprehensive tools to interact with the HPO API:
 
 ## Prerequisites
 
-- **Node.js**: Version 18 or higher
+- **Node.js**: Version 26 or higher
 - **Internet connection**: Required for accessing the HPO API
 
 ## Installation
@@ -151,7 +157,6 @@ Search and listing tools support pagination:
 ### Parameter Details
 - **id** (string, required for most tools): HPO term ID
 - **query** (string, required for search): Search query - keyword, HPO ID, or synonym
-- **category** (array, optional): Filter by specific HPO categories
 - **max** (number, optional): Maximum results to return
 - **offset** (number, optional): Pagination offset
 

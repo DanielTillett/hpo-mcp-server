@@ -3,7 +3,11 @@
  */
 
 import { HPOApiClient } from '../utils/api-client.js';
-import { SearchParams, HierarchyParams } from '../types/hpo.js';
+import {
+  SearchParams,
+  HierarchyParams,
+  SimpleOntologyTerm,
+} from '../types/hpo.js';
 
 export class HPOHandlers {
   private apiClient: HPOApiClient;
@@ -24,18 +28,19 @@ export class HPOHandlers {
       q: args.query,
       max: args.max && typeof args.max === 'number' ? args.max : 20,
       offset: args.offset && typeof args.offset === 'number' ? args.offset : 0,
-      category: args.category && Array.isArray(args.category) ? args.category : undefined
     };
 
     const result = await this.apiClient.searchTerms(searchParams);
 
     if (result.error) {
       return {
-        content: [{
-          type: "text",
-          text: `Error searching HPO terms: ${result.error}`
-        }],
-        isError: true
+        content: [
+          {
+            type: 'text',
+            text: `Error searching HPO terms: ${result.error}`,
+          },
+        ],
+        isError: true,
       };
     }
 
@@ -44,35 +49,45 @@ export class HPOHandlers {
 
     if (terms.length === 0) {
       return {
-        content: [{
-          type: "text",
-          text: `No HPO terms found for query: "${args.query}"`
-        }]
+        content: [
+          {
+            type: 'text',
+            text: totalResults
+              ? `Offset ${searchParams.offset} is past the end of ${totalResults} matching HPO terms.`
+              : `No HPO terms found for query: "${args.query}"`,
+          },
+        ],
       };
     }
 
-    const formattedResults = terms.map(term => {
-      const synonyms = term.synonyms && term.synonyms.length > 0 
-        ? `\n  Synonyms: ${term.synonyms.join(', ')}` 
-        : '';
-      const definition = term.definition 
-        ? `\n  Definition: ${term.definition}` 
-        : '';
-      
-      return `• ${term.id}: ${term.name}${definition}${synonyms}`;
-    }).join('\n\n');
+    const formattedResults = terms
+      .map((term) => {
+        const synonyms =
+          term.synonyms && term.synonyms.length > 0
+            ? `\n  Synonyms: ${term.synonyms.join(', ')}`
+            : '';
+        const definition = term.definition
+          ? `\n  Definition: ${term.definition}`
+          : '';
 
-    const pagination = searchParams.offset! > 0 || terms.length >= (searchParams.max || 20)
-      ? `\n\nShowing results ${searchParams.offset! + 1}-${searchParams.offset! + terms.length} of ${totalResults} total results.`
-      : terms.length < totalResults
-        ? `\n\nShowing first ${terms.length} of ${totalResults} total results.`
-        : '';
+        return `• ${term.id}: ${term.name}${definition}${synonyms}`;
+      })
+      .join('\n\n');
+
+    const pagination =
+      searchParams.offset! > 0 || terms.length >= (searchParams.max || 20)
+        ? `\n\nShowing results ${searchParams.offset! + 1}-${searchParams.offset! + terms.length} of ${totalResults} total results.`
+        : terms.length < totalResults
+          ? `\n\nShowing first ${terms.length} of ${totalResults} total results.`
+          : '';
 
     return {
-      content: [{
-        type: "text",
-        text: `Found ${totalResults} HPO terms matching "${args.query}":\n\n${formattedResults}${pagination}`
-      }]
+      content: [
+        {
+          type: 'text',
+          text: `Found ${totalResults} HPO terms matching "${args.query}":\n\n${formattedResults}${pagination}`,
+        },
+      ],
     };
   }
 
@@ -88,21 +103,25 @@ export class HPOHandlers {
 
     if (result.error) {
       return {
-        content: [{
-          type: "text",
-          text: `Error retrieving HPO term ${args.id}: ${result.error}`
-        }],
-        isError: true
+        content: [
+          {
+            type: 'text',
+            text: `Error retrieving HPO term ${args.id}: ${result.error}`,
+          },
+        ],
+        isError: true,
       };
     }
 
     const term = result.data;
     if (!term) {
       return {
-        content: [{
-          type: "text",
-          text: `HPO term ${args.id} not found`
-        }]
+        content: [
+          {
+            type: 'text',
+            text: `HPO term ${args.id} not found`,
+          },
+        ],
       };
     }
 
@@ -130,11 +149,11 @@ export class HPOHandlers {
     }
 
     if (term.parents && term.parents.length > 0) {
-      output += `**Parent Terms:**\n${term.parents.map(p => `  • ${p.id}: ${p.name}`).join('\n')}\n\n`;
+      output += `**Parent Terms:**\n${term.parents.map((p) => `  • ${p.id}: ${p.name}`).join('\n')}\n\n`;
     }
 
     if (term.children && term.children.length > 0) {
-      output += `**Child Terms:**\n${term.children.map(c => `  • ${c.id}: ${c.name}`).join('\n')}\n\n`;
+      output += `**Child Terms:**\n${term.children.map((c) => `  • ${c.id}: ${c.name}`).join('\n')}\n\n`;
     }
 
     if (term.isObsolete) {
@@ -146,244 +165,69 @@ export class HPOHandlers {
     }
 
     return {
-      content: [{
-        type: "text",
-        text: output.trim()
-      }]
+      content: [
+        {
+          type: 'text',
+          text: output.trim(),
+        },
+      ],
     };
   }
 
-  /**
-   * Get all HPO terms with pagination
-   */
-  async getAllHPOTerms(args: any) {
-    const max = args.max && typeof args.max === 'number' ? Math.min(args.max, 100) : 20;
-    const offset = args.offset && typeof args.offset === 'number' ? args.offset : 0;
-
-    const result = await this.apiClient.getAllTerms(max, offset);
-
-    if (result.error) {
-      return {
-        content: [{
-          type: "text",
-          text: `Error retrieving HPO terms: ${result.error}`
-        }],
-        isError: true
-      };
-    }
-
-    const terms = result.data || [];
-
-    if (terms.length === 0) {
-      return {
-        content: [{
-          type: "text",
-          text: `No HPO terms found at offset ${offset}`
-        }]
-      };
-    }
-
-    const formattedTerms = terms.map(term => `• ${term.id}: ${term.name}`).join('\n');
-
+  private formatPage(
+    title: string,
+    offset: number,
+    result: { data?: SimpleOntologyTerm[]; total: number; error?: string },
+  ) {
+    if (result.error) throw new Error(result.error);
+    const terms = result.data ?? [];
+    const range = terms.length
+      ? `showing ${offset + 1}-${offset + terms.length} of ${result.total}`
+      : result.total
+        ? `offset ${offset} is past the end of ${result.total} terms`
+        : '0 terms';
+    const items = terms.map((term) => `• ${term.id}: ${term.name}`).join('\n');
     return {
-      content: [{
-        type: "text",
-        text: `HPO Terms (showing ${terms.length} terms starting from position ${offset + 1}):\n\n${formattedTerms}\n\nTo see more terms, use a higher offset value.`
-      }]
+      content: [
+        { type: 'text', text: `${title} (${range})\n\n${items}`.trim() },
+      ],
     };
   }
 
-  /**
-   * Get ancestors of an HPO term
-   */
-  async getHPOAncestors(args: any) {
-    if (!args.id || typeof args.id !== 'string') {
-      throw new Error('HPO ID parameter is required and must be a string');
-    }
-
-    const params: HierarchyParams = {
-      id: args.id,
-      max: args.max && typeof args.max === 'number' ? args.max : 50,
-      offset: args.offset && typeof args.offset === 'number' ? args.offset : 0
-    };
-
-    const result = await this.apiClient.getAncestors(params);
-
-    if (result.error) {
-      return {
-        content: [{
-          type: "text",
-          text: `Error retrieving ancestors for ${args.id}: ${result.error}`
-        }],
-        isError: true
-      };
-    }
-
-    const ancestors = result.data || [];
-
-    if (ancestors.length === 0) {
-      return {
-        content: [{
-          type: "text",
-          text: `No ancestors found for HPO term ${args.id}`
-        }]
-      };
-    }
-
-    const formattedAncestors = ancestors.map(ancestor => `• ${ancestor.id}: ${ancestor.name}`).join('\n');
-
-    return {
-      content: [{
-        type: "text",
-        text: `Ancestors of ${args.id}:\n\n${formattedAncestors}`
-      }]
-    };
+  async getAllHPOTerms({
+    max = 20,
+    offset = 0,
+  }: {
+    max?: number;
+    offset?: number;
+  }) {
+    return this.formatPage(
+      'HPO terms',
+      offset,
+      await this.apiClient.getAllTerms(max, offset),
+    );
   }
 
-  /**
-   * Get direct parents of an HPO term
-   */
-  async getHPOParents(args: any) {
-    if (!args.id || typeof args.id !== 'string') {
-      throw new Error('HPO ID parameter is required and must be a string');
-    }
-
-    const params: HierarchyParams = {
-      id: args.id,
-      max: args.max && typeof args.max === 'number' ? args.max : 20,
-      offset: args.offset && typeof args.offset === 'number' ? args.offset : 0
-    };
-
-    const result = await this.apiClient.getParents(params);
-
-    if (result.error) {
-      return {
-        content: [{
-          type: "text",
-          text: `Error retrieving parents for ${args.id}: ${result.error}`
-        }],
-        isError: true
-      };
-    }
-
-    const parents = result.data || [];
-
-    if (parents.length === 0) {
-      return {
-        content: [{
-          type: "text",
-          text: `No direct parents found for HPO term ${args.id}`
-        }]
-      };
-    }
-
-    const formattedParents = parents.map(parent => `• ${parent.id}: ${parent.name}`).join('\n');
-
-    return {
-      content: [{
-        type: "text",
-        text: `Direct parents of ${args.id}:\n\n${formattedParents}`
-      }]
-    };
+  async getHPOAncestors({ id, max = 50, offset = 0 }: HierarchyParams) {
+    const result = await this.apiClient.getAncestors({ id, max, offset });
+    return this.formatPage(`Ancestors of ${id}`, offset, result);
   }
 
-  /**
-   * Get direct children of an HPO term
-   */
-  async getHPOChildren(args: any) {
-    if (!args.id || typeof args.id !== 'string') {
-      throw new Error('HPO ID parameter is required and must be a string');
-    }
-
-    const params: HierarchyParams = {
-      id: args.id,
-      max: args.max && typeof args.max === 'number' ? args.max : 20,
-      offset: args.offset && typeof args.offset === 'number' ? args.offset : 0
-    };
-
-    const result = await this.apiClient.getChildren(params);
-
-    if (result.error) {
-      return {
-        content: [{
-          type: "text",
-          text: `Error retrieving children for ${args.id}: ${result.error}`
-        }],
-        isError: true
-      };
-    }
-
-    const children = result.data || [];
-
-    if (children.length === 0) {
-      return {
-        content: [{
-          type: "text",
-          text: `No direct children found for HPO term ${args.id}`
-        }]
-      };
-    }
-
-    const formattedChildren = children.map(child => `• ${child.id}: ${child.name}`).join('\n');
-
-    return {
-      content: [{
-        type: "text",
-        text: `Direct children of ${args.id}:\n\n${formattedChildren}`
-      }]
-    };
+  async getHPOParents({ id, max = 20, offset = 0 }: HierarchyParams) {
+    const result = await this.apiClient.getParents({ id, max, offset });
+    return this.formatPage(`Direct parents of ${id}`, offset, result);
   }
 
-  /**
-   * Get all descendants of an HPO term
-   */
-  async getHPODescendants(args: any) {
-    if (!args.id || typeof args.id !== 'string') {
-      throw new Error('HPO ID parameter is required and must be a string');
-    }
-
-    const params: HierarchyParams = {
-      id: args.id,
-      max: args.max && typeof args.max === 'number' ? Math.min(args.max, 100) : 50,
-      offset: args.offset && typeof args.offset === 'number' ? args.offset : 0
-    };
-
-    const result = await this.apiClient.getDescendants(params);
-
-    if (result.error) {
-      return {
-        content: [{
-          type: "text",
-          text: `Error retrieving descendants for ${args.id}: ${result.error}`
-        }],
-        isError: true
-      };
-    }
-
-    const descendants = result.data || [];
-
-    if (descendants.length === 0) {
-      return {
-        content: [{
-          type: "text",
-          text: `No descendants found for HPO term ${args.id}`
-        }]
-      };
-    }
-
-    const formattedDescendants = descendants.map(descendant => `• ${descendant.id}: ${descendant.name}`).join('\n');
-
-    return {
-      content: [{
-        type: "text",
-        text: `Descendants of ${args.id} (showing ${descendants.length} terms):\n\n${formattedDescendants}\n\n${descendants.length >= (params.max || 50) ? 'Use offset parameter to see more results.' : ''}`
-      }]
-    };
+  async getHPOChildren({ id, max = 20, offset = 0 }: HierarchyParams) {
+    const result = await this.apiClient.getChildren({ id, max, offset });
+    return this.formatPage(`Direct children of ${id}`, offset, result);
   }
 
-  /**
-   * Validate if a given string is a valid HPO ID format
-   */
+  async getHPODescendants({ id, max = 50, offset = 0 }: HierarchyParams) {
+    const result = await this.apiClient.getDescendants({ id, max, offset });
+    return this.formatPage(`Descendants of ${id}`, offset, result);
+  }
+
   async validateHPOId(args: any) {
     if (!args.id || typeof args.id !== 'string') {
       throw new Error('ID parameter is required and must be a string');
@@ -395,28 +239,35 @@ export class HPOHandlers {
     if (isValid) {
       // Try to fetch the term to verify it exists
       const result = await this.apiClient.getTerm(args.id);
-      
-      if (result.error) {
+
+      if (result.error && result.status !== 404) throw new Error(result.error);
+      if (result.status === 404) {
         return {
-          content: [{
-            type: "text",
-            text: `ID "${args.id}" has valid HPO format but term not found: ${result.error}`
-          }]
+          content: [
+            {
+              type: 'text',
+              text: `ID "${args.id}" has valid HPO format but term not found: ${result.error}`,
+            },
+          ],
         };
       }
 
       return {
-        content: [{
-          type: "text",
-          text: `✅ Valid HPO ID: "${args.id}" (formatted as "${formattedId}")\nTerm exists: ${result.data?.name || 'Unknown'}`
-        }]
+        content: [
+          {
+            type: 'text',
+            text: `✅ Valid HPO ID: "${args.id}" (formatted as "${formattedId}")\nTerm exists: ${result.data?.name || 'Unknown'}`,
+          },
+        ],
       };
     } else {
       return {
-        content: [{
-          type: "text",
-          text: `❌ Invalid HPO ID format: "${args.id}"\nValid format: HP:XXXXXXX (e.g., HP:0000001)`
-        }]
+        content: [
+          {
+            type: 'text',
+            text: `❌ Invalid HPO ID format: "${args.id}"\nValid format: HP:XXXXXXX (e.g., HP:0000001)`,
+          },
+        ],
       };
     }
   }
@@ -433,104 +284,105 @@ export class HPOHandlers {
     const termResult = await this.apiClient.getTerm(args.id);
     if (termResult.error) {
       return {
-        content: [{
-          type: "text",
-          text: `Error retrieving term ${args.id}: ${termResult.error}`
-        }],
-        isError: true
+        content: [
+          {
+            type: 'text',
+            text: `Error retrieving term ${args.id}: ${termResult.error}`,
+          },
+        ],
+        isError: true,
       };
     }
 
-    // Get all ancestors
-    const ancestorsResult = await this.apiClient.getAncestors({ id: args.id, max: 200, offset: 0 });
-    if (ancestorsResult.error) {
-      return {
-        content: [{
-          type: "text",
-          text: `Error retrieving ancestors for ${args.id}: ${ancestorsResult.error}`
-        }],
-        isError: true
-      };
+    // HPO is a DAG. Follow one actual parent chain, not the unordered ancestor set.
+    const path = [termResult.data!];
+    const seen = new Set([path[0].id]);
+    for (;;) {
+      const parents = await this.apiClient.getParents({ id: path[0].id });
+      if (parents.error) throw new Error(parents.error);
+      const parent = parents.data?.[0];
+      if (!parent) break;
+      if (seen.has(parent.id) || path.length >= 100)
+        throw new Error('Invalid HPO parent chain');
+      path.unshift(parent);
+      seen.add(parent.id);
     }
-
-    const ancestors = ancestorsResult.data || [];
-    const term = termResult.data;
-
-    if (!term) {
-      return {
-        content: [{
-          type: "text",
-          text: `Term ${args.id} not found`
-        }]
-      };
-    }
-
-    // Build the path (root to current term)
-    const pathTerms = [...ancestors.reverse(), { id: term.id, name: term.name }];
-    const formattedPath = pathTerms.map((t, index) => {
-      const indent = '  '.repeat(index);
-      return `${indent}${index === pathTerms.length - 1 ? '→' : '├'} ${t.id}: ${t.name}`;
-    }).join('\n');
-
+    const formatted = path
+      .map((term) => `${term.id}: ${term.name}`)
+      .join('\n → ');
     return {
-      content: [{
-        type: "text",
-        text: `Hierarchical path to ${args.id}:\n\n${formattedPath}\n\nPath depth: ${pathTerms.length - 1} levels`
-      }]
+      content: [
+        {
+          type: 'text',
+          text: `One hierarchical path to ${args.id}:\n\n${formatted}\n\nPath depth: ${path.length - 1} levels`,
+        },
+      ],
     };
   }
 
-  /**
-   * Compare two HPO terms and find their relationship
-   */
   async compareHPOTerms(args: any) {
-    if (!args.term1 || !args.term2 || typeof args.term1 !== 'string' || typeof args.term2 !== 'string') {
-      throw new Error('Both term1 and term2 parameters are required and must be strings');
+    if (
+      !args.term1 ||
+      !args.term2 ||
+      typeof args.term1 !== 'string' ||
+      typeof args.term2 !== 'string'
+    ) {
+      throw new Error(
+        'Both term1 and term2 parameters are required and must be strings',
+      );
     }
 
     // Get details for both terms
     const [term1Result, term2Result] = await Promise.all([
       this.apiClient.getTerm(args.term1),
-      this.apiClient.getTerm(args.term2)
+      this.apiClient.getTerm(args.term2),
     ]);
 
     if (term1Result.error || term2Result.error) {
       return {
-        content: [{
-          type: "text",
-          text: `Error retrieving terms: ${term1Result.error || term2Result.error}`
-        }],
-        isError: true
+        content: [
+          {
+            type: 'text',
+            text: `Error retrieving terms: ${term1Result.error || term2Result.error}`,
+          },
+        ],
+        isError: true,
       };
     }
 
     if (!term1Result.data || !term2Result.data) {
       return {
-        content: [{
-          type: "text",
-          text: `One or both terms not found: ${args.term1}, ${args.term2}`
-        }]
+        content: [
+          {
+            type: 'text',
+            text: `One or both terms not found: ${args.term1}, ${args.term2}`,
+          },
+        ],
       };
     }
 
     // Get ancestors for both terms
     const [ancestors1Result, ancestors2Result] = await Promise.all([
-      this.apiClient.getAncestors({ id: args.term1, max: 200, offset: 0 }),
-      this.apiClient.getAncestors({ id: args.term2, max: 200, offset: 0 })
+      this.apiClient.getAncestors({ id: args.term1 }),
+      this.apiClient.getAncestors({ id: args.term2 }),
     ]);
 
+    if (ancestors1Result.error || ancestors2Result.error)
+      throw new Error(ancestors1Result.error || ancestors2Result.error);
     const ancestors1 = ancestors1Result.data || [];
     const ancestors2 = ancestors2Result.data || [];
 
     // Find common ancestors
-    const ancestors1Ids = new Set(ancestors1.map(a => a.id));
-    const commonAncestors = ancestors2.filter(a => ancestors1Ids.has(a.id));
+    const ancestors1Ids = new Set(ancestors1.map((a) => a.id));
+    const commonAncestors = ancestors2.filter((a) => ancestors1Ids.has(a.id));
 
     // Check direct relationship
     let relationship = 'No direct relationship';
-    if (ancestors1.some(a => a.id === args.term2)) {
+    if (term1Result.data.id === term2Result.data.id) {
+      relationship = 'Same term';
+    } else if (ancestors1.some((a) => a.id === term2Result.data!.id)) {
       relationship = `${args.term1} is a descendant of ${args.term2}`;
-    } else if (ancestors2.some(a => a.id === args.term1)) {
+    } else if (ancestors2.some((a) => a.id === term1Result.data!.id)) {
       relationship = `${args.term2} is a descendant of ${args.term1}`;
     } else if (commonAncestors.length > 0) {
       relationship = `Related through common ancestors`;
@@ -543,7 +395,7 @@ export class HPOHandlers {
 
     if (commonAncestors.length > 0) {
       output += `**Common Ancestors (${commonAncestors.length}):**\n`;
-      commonAncestors.slice(0, 10).forEach(ancestor => {
+      commonAncestors.slice(0, 10).forEach((ancestor) => {
         output += `  • ${ancestor.id}: ${ancestor.name}\n`;
       });
       if (commonAncestors.length > 10) {
@@ -554,10 +406,12 @@ export class HPOHandlers {
     }
 
     return {
-      content: [{
-        type: "text",
-        text: output
-      }]
+      content: [
+        {
+          type: 'text',
+          text: output,
+        },
+      ],
     };
   }
 
@@ -570,42 +424,60 @@ export class HPOHandlers {
     }
 
     // Get term details and all relationships
-    const [termResult, ancestorsResult, descendantsResult, parentsResult, childrenResult] = await Promise.all([
+    const [
+      termResult,
+      ancestorsResult,
+      descendantsResult,
+      parentsResult,
+      childrenResult,
+    ] = await Promise.all([
       this.apiClient.getTerm(args.id),
-      this.apiClient.getAncestors({ id: args.id, max: 1000, offset: 0 }),
-      this.apiClient.getDescendants({ id: args.id, max: 1000, offset: 0 }),
-      this.apiClient.getParents({ id: args.id, max: 100, offset: 0 }),
-      this.apiClient.getChildren({ id: args.id, max: 100, offset: 0 })
+      this.apiClient.getAncestors({ id: args.id }),
+      this.apiClient.getDescendants({ id: args.id }),
+      this.apiClient.getParents({ id: args.id }),
+      this.apiClient.getChildren({ id: args.id }),
     ]);
 
     if (termResult.error) {
       return {
-        content: [{
-          type: "text",
-          text: `Error retrieving term ${args.id}: ${termResult.error}`
-        }],
-        isError: true
+        content: [
+          {
+            type: 'text',
+            text: `Error retrieving term ${args.id}: ${termResult.error}`,
+          },
+        ],
+        isError: true,
       };
     }
 
     const term = termResult.data;
     if (!term) {
       return {
-        content: [{
-          type: "text",
-          text: `Term ${args.id} not found`
-        }]
+        content: [
+          {
+            type: 'text',
+            text: `Term ${args.id} not found`,
+          },
+        ],
       };
     }
 
     const ancestors = ancestorsResult.data || [];
+    for (const result of [
+      ancestorsResult,
+      descendantsResult,
+      parentsResult,
+      childrenResult,
+    ]) {
+      if (result.error) throw new Error(result.error);
+    }
     const descendants = descendantsResult.data || [];
     const parents = parentsResult.data || [];
     const children = childrenResult.data || [];
 
     let output = `**Statistics for ${args.id}:**\n\n`;
     output += `**Name:** ${term.name}\n\n`;
-    
+
     if (term.definition) {
       output += `**Definition:** ${term.definition.substring(0, 200)}${term.definition.length > 200 ? '...' : ''}\n\n`;
     }
@@ -615,7 +487,6 @@ export class HPOHandlers {
     output += `  • Direct Parents: ${parents.length}\n`;
     output += `  • Direct Children: ${children.length}\n`;
     output += `  • All Descendants: ${descendants.length}\n`;
-    output += `  • Depth from Root: ${ancestors.length}\n\n`;
 
     output += `**Term Properties:**\n`;
     output += `  • Synonyms: ${term.synonyms?.length || 0}\n`;
@@ -628,10 +499,12 @@ export class HPOHandlers {
     }
 
     return {
-      content: [{
-        type: "text",
-        text: output
-      }]
+      content: [
+        {
+          type: 'text',
+          text: output,
+        },
+      ],
     };
   }
 
@@ -640,24 +513,30 @@ export class HPOHandlers {
    */
   async batchGetHPOTerms(args: any) {
     if (!args.ids || !Array.isArray(args.ids)) {
-      throw new Error('IDs parameter is required and must be an array of strings');
+      throw new Error(
+        'IDs parameter is required and must be an array of strings',
+      );
     }
 
     if (args.ids.length === 0) {
       return {
-        content: [{
-          type: "text",
-          text: "No IDs provided"
-        }]
+        content: [
+          {
+            type: 'text',
+            text: 'No IDs provided',
+          },
+        ],
       };
     }
 
     if (args.ids.length > 20) {
       return {
-        content: [{
-          type: "text",
-          text: "Maximum 20 terms can be processed at once"
-        }]
+        content: [
+          {
+            type: 'text',
+            text: 'Maximum 20 terms can be processed at once',
+          },
+        ],
       };
     }
 
@@ -669,27 +548,27 @@ export class HPOHandlers {
             id,
             success: !result.error,
             data: result.data,
-            error: result.error
+            error: result.error,
           };
         } catch (error) {
           return {
             id,
             success: false,
-            error: error instanceof Error ? error.message : 'Unknown error'
+            error: error instanceof Error ? error.message : 'Unknown error',
           };
         }
-      })
+      }),
     );
 
-    const successful = results.filter(r => r.success);
-    const failed = results.filter(r => !r.success);
+    const successful = results.filter((r) => r.success);
+    const failed = results.filter((r) => !r.success);
 
     let output = `**Batch Processing Results:**\n\n`;
     output += `**Summary:** ${successful.length}/${args.ids.length} terms retrieved successfully\n\n`;
 
     if (successful.length > 0) {
       output += `**Successfully Retrieved Terms:**\n`;
-      successful.forEach(result => {
+      successful.forEach((result) => {
         const term = result.data;
         output += `• ${result.id}: ${term?.name || 'Unknown'}\n`;
         if (term?.definition) {
@@ -701,16 +580,19 @@ export class HPOHandlers {
 
     if (failed.length > 0) {
       output += `**Failed Terms:**\n`;
-      failed.forEach(result => {
+      failed.forEach((result) => {
         output += `• ${result.id}: ${result.error}\n`;
       });
     }
 
     return {
-      content: [{
-        type: "text",
-        text: output
-      }]
+      isError: successful.length === 0,
+      content: [
+        {
+          type: 'text',
+          text: output,
+        },
+      ],
     };
   }
 

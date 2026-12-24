@@ -86,7 +86,6 @@ export interface SearchParams {
   q: string;
   max?: number;
   offset?: number;
-  category?: string[];
 }
 
 /**
