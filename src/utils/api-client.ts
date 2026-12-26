@@ -1,3 +1,4 @@
+import { callSignal } from '../call-scope.js';
 /**
  * HPO API Client - Handles HTTP requests to the Human Phenotype Ontology API
  * Base URL: https://ontology.jax.org/api/hp/
@@ -24,6 +25,10 @@ export class HPOApiClient {
         Accept: 'application/json',
         'User-Agent': 'HPO-MCP-Server/1.0.0',
       },
+    });
+    this.client.interceptors.request.use((config) => {
+      config.signal = callSignal(config.signal as AbortSignal | undefined);
+      return config;
     });
   }
 

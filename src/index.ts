@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { calls } from './call-scope.js';
 
 /**
  * HPO MCP Server - A Model Context Protocol server for the Human Phenotype Ontology API
@@ -337,7 +338,7 @@ const validators = new Map(
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => catalog);
 
-server.setRequestHandler(CallToolRequestSchema, async (request) => {
+server.setRequestHandler(CallToolRequestSchema, async (request, extra) => calls.run(extra.signal, async () => {
   const { name, arguments: args = {} } = request.params;
   const check = validators.get(name)?.(args);
   if (check && !check.valid)
@@ -420,7 +421,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       isError: true,
     };
   }
-});
+}));
 
 /**
  * Start the server using stdio transport
