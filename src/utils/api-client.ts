@@ -63,6 +63,8 @@ export class HPOApiClient {
         });
         if (!Number.isInteger(data?.totalCount))
           throw new Error('Invalid HPO search response');
+        if (page * max < data.totalCount && !data.terms?.length)
+          throw new Error('Incomplete HPO result page');
         return {
           terms: this.checkTerms(data.terms),
           totalResults: data.totalCount,

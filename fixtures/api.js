@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 axios.defaults.adapter = async (config) => {
+  if (config.params?.q === 'incomplete') return { config, data: { totalCount: 15, terms: [] } };
   const { url, params } = config;
   const ok = (data) => ({ config, status: 200, data, headers: {} });
   function fail(status, data) {

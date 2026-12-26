@@ -77,3 +77,7 @@ test('shows page totals and distinguishes past-end offsets from empty lists', as
     );
   }
 });
+
+test('rejects an incomplete first page', async () => {
+  await assert.rejects(call('search_hpo_terms', { query: 'incomplete', max: 2 }), /Incomplete HPO/i);
+});
